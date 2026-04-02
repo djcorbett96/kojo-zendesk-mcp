@@ -12,11 +12,12 @@ import {
 
 export const readArticlesInputSchema = {
   mode: z
-    .enum(["search", "list", "get"])
+    .enum(["search", "list", "get", "sections"])
     .describe(
       'Operation mode. "search": full-text search across articles. ' +
         '"list": browse articles, optionally filtered by section or labels. ' +
-        '"get": retrieve a single article by ID with full content.'
+        '"get": retrieve a single article by ID with full content. ' +
+        '"sections": list all Help Center sections (lightweight, no articles fetched).'
     ),
   query: z
     .string()
@@ -71,15 +72,15 @@ export const readArticlesInputSchema = {
 };
 
 export const readArticlesDescription =
-  "Read articles from the Zendesk Help Center (Guide). Supports three modes: " +
+  "Read articles from the Zendesk Help Center (Guide). Supports four modes: " +
   '"search" for full-text search, "list" to browse articles by section or labels, ' +
-  'and "get" to retrieve a single article by ID with full content. ' +
-  "Set include_sections=true to also list available sections (useful before creating articles).";
+  '"get" to retrieve a single article by ID with full content, and ' +
+  '"sections" to list all Help Center sections (lightweight — use this to discover section IDs before creating articles).';
 
 export async function executeReadArticles(
   client: ZendeskApiClient,
   params: {
-    mode: "search" | "list" | "get";
+    mode: "search" | "list" | "get" | "sections";
     query?: string;
     article_id?: number;
     section_id?: number;
@@ -94,6 +95,11 @@ export async function executeReadArticles(
   const parts: string[] = [];
 
   switch (params.mode) {
+    case "sections": {
+      const sections = await client.listSections();
+      parts.push(formatSectionsForLLM(sections));
+      break;
+    }
     case "search": {
       if (!params.query) {
         throw new Error('The "query" parameter is required when mode is "search".');
